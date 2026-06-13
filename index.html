@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>樂齡大腦體操 - 文字找碴教案產生器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        body { 
+            font-family: 'Noto Sans TC', "Microsoft JhengHei", sans-serif; 
+            background: #f4f6fa;
+        }
+        
+        .page-container { 
+            width: 210mm; 
+            margin: 0 auto; 
+        }
+        
+        .sheet {
+            background: white; 
+            width: 210mm; 
+            height: 297mm; 
+            max-height: 297mm;
+            padding: 12mm 15mm;
+            box-sizing: border-box;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.08); 
+            display: flex; 
+            flex-direction: column; 
+            position: relative;
+            overflow: hidden; 
+            min-width: 210mm; 
+        }
+
+        .sheet-logo {
+            position: absolute; 
+            top: 10mm; 
+            left: 15mm; 
+            z-index: 10; 
+            max-height: 45px;
+            object-fit: contain;
+        }
+        
+        .sheet-header { 
+            position: relative;
+            padding-bottom: 6px; 
+            margin-bottom: 15px; 
+            z-index: 1; 
+            text-align: center;
+        }
+        
+        .sheet-title { 
+            font-size: 22pt; 
+            font-weight: 900; 
+            letter-spacing: 2px; 
+            color: #1a202c; 
+            margin-bottom: 8px;
+        }
+
+        .task-instruction {
+            border: 2px dashed #059669; /* 綠色主題 */
+            border-radius: 8px;
+            padding: 8px 20px;
+            font-size: 13pt;
+            font-weight: bold;
+            display: inline-block;
+            margin: 0 auto 10px auto;
+            background: #f0fdf4;
+            color: #047857;
+        }
+        
+        .sheet-info { 
+            font-size: 12pt; 
+            font-weight: bold; 
+            color: #4a5568;
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center;
+            border-bottom: 2px solid #2d3748; 
+            padding-bottom: 8px;
+        }
+
+        /* 文字網格區域 */
+        .word-grid-container {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .word-item {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            background: #fff;
+            padding: 12px;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+
+        .word-item-header {
+            font-size: 14pt;
+            font-weight: bold;
+            color: #2d3748;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .word-item-index {
+            background: #059669;
+            color: white;
+            border-radius: 50%;
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12pt;
+        }
+
+        .word-options-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        .word-option {
+            border: 2px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 10px;
+            text-align: center;
+            font-size: 18pt;
+            font-weight: bold;
+            color: #1e293b;
+            cursor: default;
+            transition: all 0.2s;
+            background: #f8fafc;
+        }
+
+        /* 解答樣式 */
+        .is-answer-option {
+            background-color: #fef2f2 !important;
+            border-color: #ef4444 !important;
+            color: #b91c1c !important;
+            position: relative;
+        }
+        
+        .is-answer-option::after {
+            content: '✓';
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            background: #ef4444;
+            color: white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .sheet-footer { 
+            text-align: center; 
+            font-size: 10pt; 
+            color: #718096; 
+            margin-top: auto; 
+            padding-top: 10px;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        @media print {
+            @page { margin: 0; size: A4 portrait; } 
+            body { background: white; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .no-print { display: none !important; }
+            .sheet { box-shadow: none; margin: 0; page-break-after: always; height: 297mm; width: 210mm; max-height: 297mm; }
+            .page-container { width: 100%; overflow: visible; }
+            .is-answer-option { background-color: #fef2f2 !important; border-color: #ef4444 !important; color: #b91c1c !important; }
+            .is-answer-option::after { content: '✓'; position: absolute; top: -10px; right: -10px; background: #ef4444; color: white; border-radius: 50%; width: 24px; height: 24px; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen pb-12">
+
+<div class="max-w-6xl mx-auto px-4 py-8 no-print">
+    <div class="bg-white rounded-2xl shadow-xl overflow-hidden mb-8 border border-slate-200">
+        <div class="bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 p-6 text-white">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                    <span class="bg-white/20 text-white text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider mb-2 inline-block">Visual Perception</span>
+                    <h1 class="text-2xl md:text-3xl font-black flex items-center gap-3">
+                        🔍 樂齡大腦體操 - 文字找碴教案產生器
+                    </h1>
+                </div>
+                <div class="bg-white/10 backdrop-blur-md rounded-xl p-3 text-sm border border-white/20">
+                    <span class="font-semibold text-teal-200">設計靈感：</span>
+                    <span class="font-bold text-white">提升視覺搜尋與字形辨識</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="p-6 md:p-8 bg-white grid grid-cols-1 md:grid-cols-3 gap-6">
+            
+            <!-- 設定區 1 -->
+            <div class="space-y-4">
+                <h3 class="font-bold text-slate-800 border-b pb-2 flex items-center gap-2 text-lg">
+                    <span class="bg-emerald-100 text-emerald-600 p-1.5 rounded-lg text-sm">1</span> 基礎設定
+                </h3>
+                
+                <div class="flex flex-col">
+                    <label class="font-semibold text-slate-600 mb-1.5 text-sm">📝 學習單標題</label>
+                    <input type="text" id="titleInput" value="火眼金睛 - 文字找碴大挑戰" class="border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none transition">
+                </div>
+
+                <div class="flex flex-col">
+                    <label class="font-semibold text-slate-600 mb-1.5 text-sm">📚 題庫類型</label>
+                    <select id="wordCategory" class="border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none transition">
+                        <option value="idioms" selected>常見成語 (例：走馬看花)</option>
+                        <option value="daily">生活詞彙 (例：超級市場)</option>
+                        <option value="food">台灣美食 (例：滷肉飯)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 設定區 2 -->
+            <div class="space-y-4">
+                <h3 class="font-bold text-slate-800 border-b pb-2 flex items-center gap-2 text-lg">
+                    <span class="bg-teal-100 text-teal-600 p-1.5 rounded-lg text-sm">2</span> 難度與排版
+                </h3>
+
+                <div class="flex flex-col">
+                    <label class="font-semibold text-slate-600 mb-1.5 text-sm">🎯 找碴模式</label>
+                    <select id="taskMode" class="border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none transition">
+                        <option value="find_correct" selected>找出【正確】的字詞 (3錯1對)</option>
+                        <option value="find_wrong">找出【錯誤】的字詞 (3對1錯)</option>
+                    </select>
+                </div>
+
+                <div class="flex flex-col">
+                    <label class="font-semibold text-slate-600 mb-1.5 text-sm">📄 產生份數 (頁數)</label>
+                    <input type="number" id="pageCount" value="1" min="1" max="10" class="border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none transition">
+                </div>
+
+                <div class="flex flex-col">
+                    <label class="font-semibold text-slate-600 mb-1.5 text-sm">👀 解答附帶設定</label>
+                    <select id="answerMode" class="border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none transition">
+                        <option value="next" selected>每頁題目後隨即附帶解答頁</option>
+                        <option value="end">所有解答頁彙整至最後</option>
+                        <option value="none">僅題目頁 (不產生解答)</option>
+                    </select>
+                </div>
+            </div>
+
+             <!-- 設定區 3 -->
+             <div class="space-y-4">
+                <h3 class="font-bold text-slate-800 border-b pb-2 flex items-center gap-2 text-lg">
+                    <span class="bg-cyan-100 text-cyan-600 p-1.5 rounded-lg text-sm">3</span> 版面微調
+                </h3>
+                
+                <div class="bg-emerald-50 rounded-xl p-4 border border-emerald-200 text-sm text-emerald-800 leading-relaxed h-full flex flex-col justify-center">
+                    <p class="mb-2">💡 <strong>設計理念：</strong></p>
+                    <p>長輩的視覺敏銳度可能退化，因此我們採用<strong>大字體</strong>與<strong>清晰框線</strong>設計。</p>
+                    <p class="mt-2">這項練習不僅能訓練視知覺的「形狀恆常性」，還能透過熟悉的詞彙喚起長期記憶，一舉兩得！</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="p-6 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row gap-4">
+            <button onclick="generateWorksheets()" class="flex-1 py-4 px-6 rounded-xl text-white font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 transition shadow-md hover:shadow-lg flex items-center justify-center gap-2 text-lg active:scale-95">
+                ✨ 重新生成學習單
+            </button>
+            <button onclick="window.print()" class="sm:w-52 py-4 px-6 rounded-xl text-white font-bold bg-slate-700 hover:bg-slate-800 transition shadow-md flex items-center justify-center gap-2 text-lg active:scale-95">
+                🖨️ 預覽列印 / 存PDF
+            </button>
+            <button id="pdfBtn" onclick="downloadPDF()" class="sm:w-52 py-4 px-6 rounded-xl text-white font-bold bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 transition shadow-md flex items-center justify-center gap-2 text-lg active:scale-95">
+                💾 精緻匯出 PDF
+            </button>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-800 text-white py-3 px-6 rounded-xl shadow-2xl flex items-center gap-2 font-medium max-w-sm">
+    <span id="toastIcon">ℹ️</span>
+    <span id="toastMsg">這是一條訊息。</span>
+</div>
+
+<div class="page-container" id="outputArea"></div>
+
+<script>
+    // --- 題庫設定 ---
+    const wordBanks = {
+        idioms: [
+            { correct: "走馬看花", wrongs: ["走鳥看花", "走馬看草", "跑馬看花"] },
+            { correct: "一帆風順", wrongs: ["一帆風頓", "二帆風順", "一凡風順"] },
+            { correct: "百病叢生", wrongs: ["百病叢死", "白病叢生", "百病從生"] },
+            { correct: "七嘴八舌", wrongs: ["七嘴九舌", "八嘴七舌", "七嘴八言"] },
+            { correct: "馬到成功", wrongs: ["牛到成功", "馬到成工", "馬到成功"] }, // 故意放一個一樣的，增加容錯
+            { correct: "迫不及待", wrongs: ["破不及待", "迫不及帶", "迫不急待"] },
+            { correct: "畫蛇添足", wrongs: ["畫蛇添手", "劃蛇添足", "畫蛇添腳"] },
+            { correct: "杯弓蛇影", wrongs: ["杯弓蛇形", "杯公蛇影", "杯弓折影"] },
+            { correct: "守株待兔", wrongs: ["守株待兔", "守豬待兔", "守株帶兔"] },
+            { correct: "指鹿為馬", wrongs: ["指鹿為牛", "紙鹿為馬", "指鹿位馬"] },
+            { correct: "掩耳盜鈴", wrongs: ["掩耳盜林", "掩耳盜鐘", "眼耳盜鈴"] },
+            { correct: "亡羊補牢", wrongs: ["亡牛補牢", "亡羊補老", "亡羊補籠"] }
+        ],
+        daily: [
+            { correct: "超級市場", wrongs: ["超級市埸", "超極市場", "超級巿場"] },
+            { correct: "火車站", wrongs: ["水車站", "火車店", "大車站"] },
+            { correct: "郵局", wrongs: ["由局", "郵屋", "郵桔"] },
+            { correct: "健康檢查", wrongs: ["建康檢查", "健康檢察", "健康險查"] },
+            { correct: "電視機", wrongs: ["電親機", "電視機", "電影機"] },
+            { correct: "洗衣粉", wrongs: ["洗衣服", "洗衣粉", "洗米粉"] },
+            { correct: "腳踏車", wrongs: ["腳踏車", "角踏車", "腳踢車"] },
+            { correct: "電風扇", wrongs: ["電風散", "電風扇", "雷風扇"] },
+            { correct: "冷氣機", wrongs: ["冷氣機", "冷氣基", "涼氣機"] },
+            { correct: "保溫瓶", wrongs: ["保溫平", "保溫瓶", "保護瓶"] }
+        ],
+        food: [
+            { correct: "滷肉飯", wrongs: ["滷內飯", "滷肉反", "魯肉飯"] },
+            { correct: "珍珠奶茶", wrongs: ["真珠奶茶", "珍珠乃茶", "珍珠奶菜"] },
+            { correct: "臭豆腐", wrongs: ["臭豆府", "香豆腐", "臭豆付"] },
+            { correct: "牛肉麵", wrongs: ["牛奶麵", "牛肉面", "牛肉包"] },
+            { correct: "蚵仔煎", wrongs: ["柯仔煎", "蚵仔前", "蚵仔煎"] },
+            { correct: "小籠包", wrongs: ["小龍包", "小籠包", "大籠包"] },
+            { correct: "車輪餅", wrongs: ["車輪餅", "車輪並", "火輪餅"] },
+            { correct: "豬血糕", wrongs: ["豬血高", "豬血糕", "豬肉糕"] }
+        ]
+    };
+
+    function showNotification(msg, type = 'info') {
+        const toast = document.getElementById('toast');
+        const msgSpan = document.getElementById('toastMsg');
+        const iconSpan = document.getElementById('toastIcon');
+        
+        const icons = { info: '💡', success: '✅', error: '⚠️', loading: '⏳' };
+        iconSpan.innerHTML = icons[type] || 'ℹ️';
+        msgSpan.innerText = msg;
+        
+        toast.className = `fixed bottom-5 right-5 z-50 transform translate-y-0 opacity-100 transition-all duration-300 py-3 px-6 rounded-xl shadow-2xl flex items-center gap-2 font-medium max-w-md ${
+            type === 'error' ? 'bg-red-600 text-white' : 
+            type === 'success' ? 'bg-emerald-600 text-white' : 
+            'bg-slate-800 text-white'
+        }`;
+
+        if (type !== 'loading') {
+            setTimeout(() => {
+                toast.className = "fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-800 text-white py-3 px-6 rounded-xl shadow-2xl flex items-center gap-2 font-medium max-w-md";
+            }, 3000);
+        }
+    }
+
+    // 隨機打亂陣列
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    function generateWorksheets() {
+        const title = document.getElementById('titleInput').value || '文字找碴大挑戰';
+        const category = document.getElementById('wordCategory').value;
+        const taskMode = document.getElementById('taskMode').value; // find_correct or find_wrong
+        const pageCount = parseInt(document.getElementById('pageCount').value) || 1;
+        const answerMode = document.getElementById('answerMode').value;
+        
+        const container = document.getElementById('outputArea');
+        container.innerHTML = '';
+        
+        let allAnswerSheets = [];
+        const questionsPerPage = 8; // 每頁固定 8 題，確保字體夠大
+
+        for (let pageIdx = 1; pageIdx <= pageCount; pageIdx++) {
+            // 從題庫中隨機挑選題目
+            let currentBank = [...wordBanks[category]];
+            shuffleArray(currentBank);
+            let pageData = currentBank.slice(0, questionsPerPage);
+
+            // 如果題庫不夠，就重複使用
+            while (pageData.length < questionsPerPage) {
+                let extra = [...wordBanks[category]];
+                shuffleArray(extra);
+                pageData = pageData.concat(extra);
+            }
+            pageData = pageData.slice(0, questionsPerPage);
+
+            // 處理選項邏輯
+            let processedQuestions = pageData.map(item => {
+                let options = [];
+                let targetOption = "";
+
+                if (taskMode === 'find_correct') {
+                    // 1對3錯
+                    options = [item.correct, item.wrongs[0], item.wrongs[1], item.wrongs[2] || item.wrongs[0]];
+                    targetOption = item.correct;
+                } else {
+                    // 3對1錯
+                    options = [item.correct, item.correct, item.correct, item.wrongs[0]];
+                    targetOption = item.wrongs[0];
+                }
+
+                // 打亂選項順序並記錄正確答案的索引
+                let optionsWithIndex = options.map(opt => ({ text: opt, isTarget: opt === targetOption }));
+                shuffleArray(optionsWithIndex);
+
+                return {
+                    options: optionsWithIndex,
+                    targetText: targetOption
+                };
+            });
+
+            const questionSheet = createSheetDOM(title, pageIdx, processedQuestions, false, taskMode);
+            container.appendChild(questionSheet);
+
+            if (answerMode !== 'none') {
+                const answerSheet = createSheetDOM(title + " (解答)", pageIdx, processedQuestions, true, taskMode);
+                if (answerMode === 'next') {
+                    container.appendChild(answerSheet);
+                } else if (answerMode === 'end') {
+                    allAnswerSheets.push(answerSheet);
+                }
+            }
+        }
+
+        if (answerMode === 'end' && allAnswerSheets.length > 0) {
+            allAnswerSheets.forEach(sheet => container.appendChild(sheet));
+        }
+
+        showNotification("✨ 教案生成完畢！請向下捲動預覽。", "success");
+    }
+
+    function createSheetDOM(title, pageNum, questions, isAnswer, taskMode) {
+        const div = document.createElement('div');
+        div.className = 'sheet';
+
+        let instructionText = taskMode === 'find_correct' 
+            ? "任務：請在下列選項中，圈出【寫法正確】的詞彙！" 
+            : "任務：請在下列選項中，挑出那個【寫錯了】的詞彙並圈起來！";
+
+        let itemsHtml = questions.map((q, index) => {
+            let optionsHtml = q.options.map(opt => {
+                let answerClass = (isAnswer && opt.isTarget) ? 'is-answer-option' : '';
+                return `<div class="word-option ${answerClass}">${opt.text}</div>`;
+            }).join('');
+
+            return `
+                <div class="word-item">
+                    <div class="word-item-header">
+                        <span class="word-item-index">${index + 1}</span>
+                    </div>
+                    <div class="word-options-grid">
+                        ${optionsHtml}
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        div.innerHTML = `
+            <div class="sheet-header">
+                <div class="sheet-title">${title}</div>
+                <div class="task-instruction">${instructionText}</div>
+                <div class="sheet-info">
+                    <span class="info-left">挑戰者姓名：_________________</span>
+                    <span class="info-right flex gap-6">
+                        <span>日期：______年____月____日</span>
+                        <span>得分：__________ 分</span>
+                    </span>
+                </div>
+            </div>
+            
+            <div class="word-grid-container">
+                ${itemsHtml}
+            </div>
+
+            <div class="sheet-footer">
+                <span>認知訓練大腦活化課 - 視知覺與文字記憶</span>
+                <span class="font-bold text-slate-800">第 ${pageNum} 頁</span>
+                <span>設計工具生成</span>
+            </div>
+        `;
+        return div;
+    }
+
+    async function downloadPDF() {
+        const { jsPDF } = window.jspdf;
+        const btn = document.getElementById('pdfBtn');
+        const originalText = btn.innerText;
+        const title = document.getElementById('titleInput').value || '文字找碴教案';
+        const sheets = document.querySelectorAll('.sheet');
+        
+        if (sheets.length === 0) {
+            showNotification("請先生成學習單後再進行下載。", "error");
+            return;
+        }
+
+        btn.disabled = true;
+        showNotification("正在啟動 PDF 轉換引擎...", "loading");
+
+        try {
+            const pdf = new jsPDF('p', 'mm', 'a4');
+            const pageWidth = 210;
+            const pageHeight = 297;
+
+            for (let i = 0; i < sheets.length; i++) {
+                btn.innerText = `⏳ 轉檔第 ${i + 1} / ${sheets.length} 頁...`;
+                
+                const clone = sheets[i].cloneNode(true);
+                clone.style.width = '210mm';
+                clone.style.height = '297mm';
+                clone.style.position = 'fixed';
+                clone.style.top = '0';
+                clone.style.left = '0';
+                clone.style.zIndex = '-9999';
+                document.body.appendChild(clone);
+
+                const canvas = await html2canvas(clone, { scale: 2, useCORS: true });
+                document.body.removeChild(clone);
+                
+                const imgData = canvas.toDataURL('image/jpeg', 0.95);
+
+                if (i > 0) pdf.addPage();
+                pdf.addImage(imgData, 'JPEG', 0, 0, pageWidth, pageHeight, undefined, 'FAST');
+            }
+
+            btn.innerText = "💾 保存中...";
+            pdf.save(title + '.pdf');
+            showNotification("🎉 PDF 下載成功！", "success");
+
+        } catch (err) {
+            console.error(err);
+            showNotification("PDF 匯出失敗，請重試。", "error");
+        } finally {
+            btn.innerText = originalText;
+            btn.disabled = false;
+        }
+    }
+
+    // 初始化頁面生成
+    window.onload = function() {
+        generateWorksheets();
+    };
+</script>
+</body>
+</html>
